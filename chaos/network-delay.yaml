@@ -1,0 +1,27 @@
+# Experiment 4: Network Delay (500ms)
+# Hypothesis: Request latency will spike by ~500ms.
+#             Error rate may increase due to timeouts.
+#             HPA may trigger due to request queuing.
+# Rollback:   kubectl delete -f network-delay.yaml
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: network-delay-payment
+  namespace: production
+  labels:
+    experiment: network-delay
+    app: cloud-incident-simulator
+spec:
+  action: delay
+  mode: all
+  selector:
+    namespaces:
+    - production
+    labelSelectors:
+      app: payment-service
+  delay:
+    latency: "500ms"
+    correlation: "50"
+    jitter: "100ms"
+  direction: to
+  duration: "120s"

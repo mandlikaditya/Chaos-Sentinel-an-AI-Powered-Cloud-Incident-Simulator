@@ -1,0 +1,22 @@
+# Experiment 1: Pod Kill
+# Hypothesis: K8s will restart the killed pod within 30s.
+#             HPA should NOT trigger for a single pod loss.
+#             PDB ensures minimum 2 pods remain available.
+# Rollback:   kubectl delete -f pod-kill.yaml
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: pod-kill-payment
+  namespace: production
+  labels:
+    experiment: pod-kill
+    app: cloud-incident-simulator
+spec:
+  action: pod-kill
+  mode: one
+  selector:
+    namespaces:
+    - production
+    labelSelectors:
+      app: payment-service
+  duration: "60s"

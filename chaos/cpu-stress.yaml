@@ -1,0 +1,25 @@
+# Experiment 2: CPU Stress (90%)
+# Hypothesis: HPA will scale up when CPU > 70% threshold.
+#             Other pods handle overflow traffic.
+#             Latency may increase but service stays available.
+# Rollback:   kubectl delete -f cpu-stress.yaml
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: cpu-stress-payment
+  namespace: production
+  labels:
+    experiment: cpu-stress
+    app: cloud-incident-simulator
+spec:
+  mode: one
+  selector:
+    namespaces:
+    - production
+    labelSelectors:
+      app: payment-service
+  stressors:
+    cpu:
+      workers: 2
+      load: 90
+  duration: "120s"

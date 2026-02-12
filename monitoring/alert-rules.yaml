@@ -1,0 +1,111 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: payment-service-alerts
+  namespace: production
+  labels:
+    app: payment-service
+    release: prometheus
+spec:
+  groups:
+  - name: payment-service.rules
+    rules:
+    # High Error Rate
+    - alert: HighErrorRate
+      expr: |
+        (
+          sum(rate(http_requests_total{app="payment-service",status=~"5.."}[2m]))
+          /
+          sum(rate(http_requests_total{app="payment-service"}[2m]))
+        ) > 0.05
+      for: 2m
+      labels:
+        severity: critical
+        service: payment-service
+      annotations:
+        summary: "High error rate on payment-service"
+        description: "Error rate is {{ $value | humanizePercentage }} (threshold: 5%)"
+
+    # High P99 Latency
+    - alert: HighLatencyP99
+      expr: |
+        histogram_quantile(0.99,
+          sum(rate(http_request_duration_seconds_bucket{app="payment-service"}[5m])) by (le)
+        ) > 2
+      for: 5m
+      labels:
+        severity: warning
+        service: payment-service
+      annotations:
+        summary: "High P99 latency on payment-service"
+        description: "P99 latency is {{ $value }}s (threshold: 2s)"
+
+    # Pod Memory High
+    - alert: PodMemoryHigh
+      expr: |
+        (
+          container_memory_usage_bytes{namespace="production",container="payment-api"}
+          /
+          container_spec_memory_limit_bytes{namespace="production",container="payment-api"}
+        ) > 0.9
+      for: 2m
+      labels:
+        severity: warning
+        service: payment-service
+      annotations:
+        summary: "Pod memory usage above 90%"
+        description: "Pod {{ $labels.pod }} memory at {{ $value | humanizePercentage }}"
+
+    # Pod CPU High
+    - alert: PodCPUHigh
+      expr: |
+        (
+          rate(container_cpu_usage_seconds_total{namespace="production",container="payment-api"}[5m])
+          /
+          container_spec_cpu_quota{namespace="production",container="payment-api"}
+          * 100000
+        ) > 0.8
+      for: 5m
+      labels:
+        severity: warning
+        service: payment-service
+      annotations:
+        summary: "Pod CPU usage above 80%"
+        description: "Pod {{ $labels.pod }} CPU at {{ $value | humanizePercentage }}"
+
+    # Pod Restart Loop
+    - alert: PodCrashLoopBackOff
+      expr: |
+        increase(kube_pod_container_status_restarts_total{namespace="production"}[10m]) > 3
+      for: 1m
+      labels:
+        severity: critical
+        service: payment-service
+      annotations:
+        summary: "Pod in CrashLoopBackOff"
+        description: "Pod {{ $labels.pod }} restarted {{ $value }} times in 10m"
+
+    # Pod Not Ready
+    - alert: PodNotReady
+      expr: |
+        kube_pod_status_ready{namespace="production",condition="true"} == 0
+      for: 2m
+      labels:
+        severity: warning
+        service: payment-service
+      annotations:
+        summary: "Pod not ready"
+        description: "Pod {{ $labels.pod }} has been not ready for 2 minutes"
+
+    # Deployment Replicas Mismatch
+    - alert: DeploymentReplicasMismatch
+      expr: |
+        kube_deployment_spec_replicas{namespace="production"}
+        !=
+        kube_deployment_status_available_replicas{namespace="production"}
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Deployment replicas mismatch"
+        description: "{{ $labels.deployment }}: desired={{ $labels.spec_replicas }} available={{ $labels.status_replicas }}"

@@ -1,0 +1,26 @@
+# Experiment 5: Packet Loss (30%)
+# Hypothesis: Retry logic should handle transient failures.
+#             Error rate should spike but stay recoverable.
+#             Prometheus alerts should fire within 2 minutes.
+# Rollback:   kubectl delete -f packet-loss.yaml
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: packet-loss-payment
+  namespace: production
+  labels:
+    experiment: packet-loss
+    app: cloud-incident-simulator
+spec:
+  action: loss
+  mode: all
+  selector:
+    namespaces:
+    - production
+    labelSelectors:
+      app: payment-service
+  loss:
+    loss: "30"
+    correlation: "25"
+  direction: to
+  duration: "60s"
